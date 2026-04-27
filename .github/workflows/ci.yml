@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # Format check
+  fmt:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: rustfmt
+    - run: cargo fmt -- --check
+
+  # Lint with clippy
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libvulkan-dev vulkan-validationlayers
+    - run: cargo clippy --features ash -- -D warnings
+    - run: cargo clippy --features ash --examples -- -D warnings
+
+  # Build checks
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        rust: [stable, beta]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: ${{ matrix.rust }}
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libvulkan-dev
+    - name: Build library
+      run: cargo build --features ash --verbose
+    - name: Build examples
+      run: cargo build --features ash --examples --verbose
+    - name: Build tests
+      run: cargo test --features ash --no-run --verbose
+
+  # Test suite (headless with mock runtime)
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@stable
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libvulkan-dev
+    - name: Run tests
+      run: cargo test --features ash --verbose
+    - name: Run mock runtime tests
+      run: cargo test --features ash mock_runtime --verbose
+
+  # Documentation
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@stable
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libvulkan-dev
+    - name: Build docs
+      run: cargo doc --features ash --no-deps
+    - name: Check doc links
+      run: cargo doc --features ash --no-deps 2>&1 | grep -i "broken" && exit 1 || true
+
+  # Security audit
+  audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: rustsec/audit-check@v1
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+
+  # MSRV check
+  msrv:
+    name: MSRV
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@1.70.0
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libvulkan-dev
+    - name: Check MSRV
+      run: cargo check --features ash
+
+  # Code coverage
+  coverage:
+    name: Code Coverage
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: llvm-tools-preview
+    - name: Install cargo-llvm-cov
+      uses: taiki-e/install-action@cargo-llvm-cov
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libvulkan-dev
+    - name: Generate coverage
+      run: cargo llvm-cov --features ash --lcov --output-path lcov.info
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        files: lcov.info
+        fail_ci_if_error: false

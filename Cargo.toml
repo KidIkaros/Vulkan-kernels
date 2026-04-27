@@ -1,0 +1,63 @@
+[package]
+name = "vulkan-kernels"
+version = "0.1.0"
+edition = "2021"
+authors = ["Origin Contributors"]
+description = "Portable fused Vulkan compute kernels for matrix ops, crypto, and image processing"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/origin/vulkan-kernels"
+keywords = ["vulkan", "gpu", "compute", "gpgpu", "shader"]
+categories = ["hardware-support", "science", "cryptography"]
+rust-version = "1.75"
+
+[features]
+default = ["ash", "portable"]
+desktop = []
+mobile = []
+portable = []
+shaderc = ["dep:shaderc"]
+ash = ["dep:ash", "dep:gpu-allocator"]
+wgpu = ["dep:wgpu"]
+
+[dependencies]
+ash = { version = "0.38", optional = true, features = ["loaded", "debug"] }
+gpu-allocator = { version = "0.27", optional = true, features = ["vulkan"] }
+shaderc = { version = "0.8", optional = true }
+wgpu = { version = "0.20", optional = true, features = ["spirv"] }
+bytemuck = { version = "1.16", features = ["derive"] }
+half = { version = "=2.4.1", features = ["bytemuck"] }
+thiserror = "1.0"
+tracing = "0.1"
+once_cell = "1.19"
+parking_lot = "0.12"
+md5 = "0.7"
+serde = { version = "1.0", features = ["derive"], optional = true }
+
+[build-dependencies]
+shaderc = { version = "0.8", optional = true }
+spirv-builder = { version = "0.9", optional = true }
+
+[dev-dependencies]
+# Note: criterion requires newer Rust; benchmarks disabled for MSRV compatibility
+# criterion = { version = "0.5", features = ["html_reports"] }
+rand = "0.8"
+hex = "0.4"
+sha2 = "0.10"
+sha3 = "0.10"
+
+# Note: Benchmarks disabled for MSRV compatibility with Rust 1.75
+# [[bench]]
+# name = "gemm_benchmark"
+# harness = false
+#
+# [[bench]]
+# name = "crypto_benchmark"
+# harness = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+[profile.dev]
+opt-level = 2
